@@ -90,6 +90,13 @@ const API = {
     });
   },
 
+  async getAccountInfo(params) {
+    return this.request('/api/anymarket/account-info', {
+      method: 'POST',
+      body: JSON.stringify(params)
+    });
+  },
+
   async getSku(productId, skuId) {
     return this.request(`/api/anymarket/sku/${productId}/${skuId}`);
   },

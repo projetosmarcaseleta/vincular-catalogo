@@ -329,21 +329,32 @@
             <label for="cfgToken">GumgaToken (Token de Autenticação Anymarket)</label>
             <input type="text" id="cfgToken" class="form-input">
           </div>
-          <div class="form-group">
-            <label for="cfgOi">OI da Conta</label>
-            <input type="text" id="cfgOi" class="form-input" placeholder="Ex: 259075992.">
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <div id="cfgAccountStatus" style="font-size:12px; color:var(--text-secondary);">Os dados da conta são lidos do Anymarket a partir do token.</div>
           </div>
           <div class="form-group">
-            <label for="cfgIdAccount">ID da Conta no Anymarket</label>
-            <input type="number" id="cfgIdAccount" class="form-input" placeholder="66018">
+            <label for="cfgAccountSelect">Conta Mercado Livre <small>(Anymarket)</small></label>
+            <select id="cfgAccountSelect" class="form-select" disabled><option value="">Informe o token</option></select>
           </div>
           <div class="form-group">
-            <label for="cfgAccountName">Nome da Conta</label>
-            <input type="text" id="cfgAccountName" class="form-input" placeholder="Magalu">
+            <label for="cfgOfficialStore">Loja Oficial ML <small>(Anymarket)</small></label>
+            <select id="cfgOfficialStore" class="form-select" disabled><option value="">—</option></select>
           </div>
           <div class="form-group">
-            <label for="cfgOfficialStore">ID da Loja Oficial ML</label>
-            <input type="text" id="cfgOfficialStore" class="form-input" placeholder="439262">
+            <label for="cfgOi">OI da Conta <small>(automático)</small></label>
+            <input type="text" id="cfgOi" class="form-input" readonly>
+          </div>
+          <div class="form-group">
+            <label for="cfgIdAccount">ID da Conta no Anymarket <small>(automático)</small></label>
+            <input type="text" id="cfgIdAccount" class="form-input" readonly>
+          </div>
+          <div class="form-group">
+            <label for="cfgAccountName">Nome da Conta <small>(automático)</small></label>
+            <input type="text" id="cfgAccountName" class="form-input" readonly>
+          </div>
+          <div class="form-group">
+            <label for="cfgSiteId">Site ID <small>(automático)</small></label>
+            <input type="text" id="cfgSiteId" class="form-input" readonly>
           </div>
           <div class="form-group">
             <label for="cfgListingType">Tipo de Anúncio Padrão</label>
@@ -360,14 +371,10 @@
               <option value="not_specified">Não especificado (not_specified)</option>
             </select>
           </div>
-          <div class="form-group">
-            <label for="cfgSiteId">Site ID</label>
-            <input type="text" id="cfgSiteId" class="form-input" value="MLB">
-          </div>
         </div>
 
         <div style="margin-top:16px;">
-          <button id="testTokenBtn" class="btn btn-secondary btn-sm" type="button">Testar Token Anymarket</button>
+          <button id="testTokenBtn" class="btn btn-secondary btn-sm" type="button">Buscar dados da conta</button>
         </div>
 
         <hr style="border:none; border-top:1px solid var(--border-color); margin:24px 0;">

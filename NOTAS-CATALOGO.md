@@ -1,7 +1,7 @@
 # Notas de desenvolvimento – Vincular Catálogo (Anymarket / Mercado Livre)
 
 Projeto: `/var/www/vincular-catalogo-vps` (Node/Express, porta 3333, PM2 `vincular-catalogo-vps`, id 11).
-Sem git: backups originais de 13/10/2026 em `/root/.claude/jobs/80eb2b5c/tmp/*.bak` (podem sumir).
+Git: https://github.com/projetosmarcaseleta/vincular-catalogo (desde 08/12/2026). `config.json` e `.env` ficam fora do git (modelo em `config.example.json`).
 Reiniciar: `pm2 restart vincular-catalogo-vps`. Front é estático (Ctrl+F5 basta).
 
 ## Arquitetura rápida
@@ -39,3 +39,11 @@ Reiniciar: `pm2 restart vincular-catalogo-vps`. Front é estático (Ctrl+F5 bast
 - `POST /api/db/fetch-skus {"skus":["1753","21469"],"onlyActive":false}`
 - `GET /api/mercadolibre/catalog-search?searchParam=<EAN>&oi=259061380.&title=<título do SKU>`
 - `POST /api/bind/execute-single {"isSimulation":true,"item":{...}}`
+
+## Dados da conta automáticos (08/12/2026)
+- OI, ID da conta, nome, site e loja oficial saem de `GET https://app.anymarket.com.br/rest/api/mercadolivre/configuration/`
+  com o gumgaToken (não precisa de banco). Rota: `POST /api/anymarket/account-info`. Salvar config (`POST /api/config`) resolve tudo pelo token.
+- Manual só: gumgaToken, tipo de anúncio, forma de envio e (se houver mais de uma) a escolha da conta/loja oficial.
+- O ID antigo (35620) estava errado; o certo da Drogaria Nova Esperança é 47007 (é o mesmo que o template do Anymarket devolve).
+- Sem loja oficial, o payload sai com `official_store_id` vazio (antes caía num 80770 fixo).
+- Servidor com acesso direto ao banco: deixar `N8N_WEBHOOK_URL` vazio para o "Puxar Dados do Banco" consultar o Postgres direto.

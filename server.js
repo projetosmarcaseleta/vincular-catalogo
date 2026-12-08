@@ -26,10 +26,10 @@ const CONFIG_FILE = path.join(__dirname, 'config.json');
 
 // Default config values extracted from n8n workflow
 const DEFAULT_CONFIG = {
-  idAccount: 66018,
-  oi: "259075992.",
-  accountName: "Magalu",
-  official_store_id: "439262",
+  idAccount: null,
+  oi: "",
+  accountName: "",
+  official_store_id: "",
   listing_type_id: "gold_special", // ou "gold_pro"
   siteId: "MLB",
   modoSimulacao: true,
@@ -300,9 +300,22 @@ app.get('/api/config', (req, res) => {
   res.json({ success: true, config: currentConfig });
 });
 
-app.post('/api/config', (req, res) => {
+app.post('/api/config', async (req, res) => {
   try {
-    currentConfig = { ...currentConfig, ...req.body };
+    const next = { ...currentConfig, ...req.body };
+    // Conta, OI, loja oficial e site vêm sempre do Anymarket quando houver token
+    const tokenChanged = req.body.gumgaToken !== undefined && req.body.gumgaToken !== currentConfig.gumgaToken;
+    const accountFields = ['gumgaToken', 'idAccount', 'official_store_id'].some(k => req.body[k] !== undefined);
+    if (next.gumgaToken && (tokenChanged || accountFields)) {
+      try {
+        const accounts = await loadAccountInfo(next.gumgaToken);
+        const sel = resolveAccount(accounts, next.idAccount, next.official_store_id);
+        if (sel) Object.assign(next, sel);
+      } catch (e) {
+        return res.status(e.status || 502).json({ success: false, error: `Não foi possível ler a conta no Anymarket com esse token: ${e.message}` });
+      }
+    }
+    currentConfig = next;
     saveConfig(currentConfig);
     res.json({ success: true, config: currentConfig, message: 'Configurações salvas com sucesso!' });
   } catch (err) {
@@ -310,14 +323,69 @@ app.post('/api/config', (req, res) => {
   }
 });
 
+// Dados da conta lidos do Anymarket a partir do gumgaToken (OI, ID da conta, nome, loja oficial, site)
+async function loadAccountInfo(token) {
+  const url = 'https://app.anymarket.com.br/rest/api/mercadolivre/configuration/';
+  const data = await fetchAnymarket(url, {}, token);
+  const list = Array.isArray(data) ? data : (data && Array.isArray(data.content) ? data.content : []);
+  return list.map(c => ({
+    idAccount: c.id,
+    accountName: c.accountName || '',
+    oi: c.oi || '',
+    siteId: c.siteId || 'MLB',
+    sellerId: c.sellerId || null,
+    active: c.active !== false,
+    accountDefault: !!c.accountDefault,
+    officialStores: (c.officialStores || []).map(s => ({
+      officialStoreId: String(s.officialStoreId),
+      description: s.description || '',
+      isDefault: !!s.isDefault
+    }))
+  }));
+}
+
+// Escolhe a conta (a pedida, senão a padrão ativa, senão a primeira) e a loja oficial (a pedida, senão a padrão)
+function resolveAccount(accounts, wantedIdAccount, wantedStoreId) {
+  if (!accounts.length) return null;
+  const acc = accounts.find(a => String(a.idAccount) === String(wantedIdAccount))
+    || accounts.find(a => a.accountDefault && a.active)
+    || accounts.find(a => a.active)
+    || accounts[0];
+  const stores = acc.officialStores;
+  const store = stores.find(s => s.officialStoreId === String(wantedStoreId || ''))
+    || stores.find(s => s.isDefault)
+    || stores[0];
+  return {
+    idAccount: acc.idAccount,
+    accountName: acc.accountName,
+    oi: acc.oi,
+    siteId: acc.siteId,
+    official_store_id: store ? store.officialStoreId : ''
+  };
+}
+
+app.post('/api/anymarket/account-info', async (req, res) => {
+  try {
+    const token = (req.body.gumgaToken || currentConfig.gumgaToken || '').trim();
+    if (!token) return res.status(400).json({ success: false, error: 'Informe o gumgaToken.' });
+    const accounts = await loadAccountInfo(token);
+    if (!accounts.length) {
+      return res.status(404).json({ success: false, error: 'O token não tem nenhuma conta do Mercado Livre configurada no Anymarket.' });
+    }
+    const selected = resolveAccount(accounts, req.body.idAccount, req.body.official_store_id);
+    res.json({ success: true, accounts, selected });
+  } catch (err) {
+    res.status(err.status || 500).json({ success: false, error: `Não foi possível ler a conta no Anymarket: ${err.message}` });
+  }
+});
+
 // Testar GumgaToken
 app.post('/api/anymarket/test-token', async (req, res) => {
   try {
     const token = req.body.gumgaToken || currentConfig.gumgaToken;
-    // Testa chamando uma rota de configuração de lojas oficiais
-    const url = `https://app.anymarket.com.br/rest/api/mercadolivre/configuration/${currentConfig.idAccount}/officialStores/`;
-    const data = await fetchAnymarket(url, {}, token);
-    res.json({ success: true, message: 'Token válido e conectado ao Anymarket!', data });
+    const accounts = await loadAccountInfo(token);
+    const nomes = accounts.map(a => a.accountName).filter(Boolean).join(', ');
+    res.json({ success: true, message: `Token válido! Conta${accounts.length > 1 ? 's' : ''}: ${nomes || 'sem conta ML'}`, data: accounts });
   } catch (err) {
     res.status(err.status || 500).json({ 
       success: false, 
@@ -516,7 +584,7 @@ function buildBindPayload({ sku, conta, categoryDetail, attributesData, catalogP
   const finishIso = daquiA7Dias.toISOString().replace(/(\.\d{3})\d*Z$/, '$1Z');
 
   const listingTypeId = customSettings.listing_type_id || conta.listing_type_id || "gold_special";
-  const officialStoreId = customSettings.official_store_id || conta.official_store_id || "80770";
+  const officialStoreId = customSettings.official_store_id || (conta.official_store_id ?? "");
   const shippingMode = customSettings.shipping_mode || conta.shipping_mode || "me2";
 
   // Variação permitida

@@ -76,15 +76,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Formulário do modal de configurações
     document.getElementById('cfgToken').value = appConfig.gumgaToken || '';
-    document.getElementById('cfgOi').value = appConfig.oi || '';
-    document.getElementById('cfgIdAccount').value = appConfig.idAccount || 66018;
-    document.getElementById('cfgAccountName').value = appConfig.accountName || 'Magalu';
-    document.getElementById('cfgOfficialStore').value = appConfig.official_store_id || '439262';
+    renderAccountFields();
     document.getElementById('cfgListingType').value = appConfig.listing_type_id || 'gold_special';
     if (document.getElementById('cfgShippingMode')) {
       document.getElementById('cfgShippingMode').value = appConfig.shipping_mode || 'me2';
     }
-    document.getElementById('cfgSiteId').value = appConfig.siteId || 'MLB';
 
     // Sincronizar campos de OI nas abas
     if (document.getElementById('batchOiInput')) document.getElementById('batchOiInput').value = appConfig.oi || '';
@@ -122,13 +118,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   saveConfigBtn.onclick = async () => {
     appConfig.gumgaToken = document.getElementById('cfgToken').value.trim();
-    appConfig.oi = document.getElementById('cfgOi').value.trim();
-    appConfig.idAccount = Number(document.getElementById('cfgIdAccount').value) || 66018;
-    appConfig.accountName = document.getElementById('cfgAccountName').value.trim();
-    appConfig.official_store_id = document.getElementById('cfgOfficialStore').value.trim();
+    // OI, ID da conta, nome e site são resolvidos pelo servidor a partir do token
+    const accSel = document.getElementById('cfgAccountSelect').value;
+    if (accSel) appConfig.idAccount = Number(accSel);
+    appConfig.official_store_id = document.getElementById('cfgOfficialStore').value;
     appConfig.listing_type_id = document.getElementById('cfgListingType').value;
     appConfig.shipping_mode = document.getElementById('cfgShippingMode') ? document.getElementById('cfgShippingMode').value : 'me2';
-    appConfig.siteId = document.getElementById('cfgSiteId').value.trim();
 
     appConfig.dbConfig = {
       host: document.getElementById('dbHost').value.trim(),
@@ -139,7 +134,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     try {
-      await API.saveConfig(appConfig);
+      const saved = await API.saveConfig(appConfig);
+      if (saved && saved.config) appConfig = saved.config;
       Utils.showToast('Configurações salvas com sucesso!', 'success');
       configModal.classList.remove('open');
       updateConfigUI();
@@ -148,20 +144,90 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  testTokenBtn.onclick = async () => {
+  // Dados da conta (lidos do Anymarket pelo token)
+  let accountList = [];
+  let lastFetchedToken = null;
+
+  function renderAccountFields() {
+    const accSelect = document.getElementById('cfgAccountSelect');
+    const storeSelect = document.getElementById('cfgOfficialStore');
+    const acc = accountList.find(a => String(a.idAccount) === String(appConfig.idAccount));
+
+    if (accountList.length) {
+      accSelect.innerHTML = accountList.map(a =>
+        `<option value="${a.idAccount}">${Utils.escapeHtml(a.accountName)} (${a.idAccount})${a.active ? '' : ' – inativa'}</option>`).join('');
+      accSelect.value = acc ? String(acc.idAccount) : String(accountList[0].idAccount);
+      accSelect.disabled = accountList.length < 2;
+    } else {
+      accSelect.innerHTML = `<option value="">${appConfig.accountName ? appConfig.accountName + ' (' + (appConfig.idAccount || '') + ')' : 'Informe o token'}</option>`;
+      accSelect.disabled = true;
+    }
+
+    const stores = acc ? acc.officialStores : [];
+    if (stores.length) {
+      storeSelect.innerHTML = stores.map(st => `<option value="${st.officialStoreId}">${Utils.escapeHtml(st.description)} (${st.officialStoreId})</option>`).join('');
+      storeSelect.value = stores.some(st => st.officialStoreId === String(appConfig.official_store_id)) ? String(appConfig.official_store_id) : stores[0].officialStoreId;
+      storeSelect.disabled = stores.length < 2;
+    } else {
+      const label = acc ? 'Conta sem loja oficial' : (appConfig.official_store_id || '—');
+      storeSelect.innerHTML = `<option value="${acc ? '' : (appConfig.official_store_id || '')}">${label}</option>`;
+      storeSelect.disabled = true;
+    }
+
+    document.getElementById('cfgOi').value = (acc ? acc.oi : appConfig.oi) || '';
+    document.getElementById('cfgIdAccount').value = (acc ? acc.idAccount : appConfig.idAccount) || '';
+    document.getElementById('cfgAccountName').value = (acc ? acc.accountName : appConfig.accountName) || '';
+    document.getElementById('cfgSiteId').value = (acc ? acc.siteId : appConfig.siteId) || '';
+  }
+
+  function applySelectedAccount() {
+    const acc = accountList.find(a => String(a.idAccount) === document.getElementById('cfgAccountSelect').value);
+    if (!acc) return;
+    appConfig.idAccount = acc.idAccount;
+    appConfig.accountName = acc.accountName;
+    appConfig.oi = acc.oi;
+    appConfig.siteId = acc.siteId;
+    const st = acc.officialStores.find(x => x.isDefault) || acc.officialStores[0];
+    appConfig.official_store_id = st ? st.officialStoreId : '';
+    renderAccountFields();
+  }
+
+  async function fetchAccountInfo({ silent = false } = {}) {
     const token = document.getElementById('cfgToken').value.trim();
+    const status = document.getElementById('cfgAccountStatus');
+    if (!token) { status.textContent = 'Informe o token para carregar os dados da conta.'; return; }
+    const tokenChanged = token !== appConfig.gumgaToken;
+    status.textContent = 'Buscando dados da conta no Anymarket...';
     testTokenBtn.disabled = true;
-    testTokenBtn.textContent = 'Testando conexão...';
     try {
-      const res = await API.testToken(token);
-      Utils.showToast(res.message, 'success');
+      const res = await API.getAccountInfo({
+        gumgaToken: token,
+        idAccount: tokenChanged ? null : appConfig.idAccount,
+        official_store_id: tokenChanged ? null : appConfig.official_store_id
+      });
+      accountList = res.accounts || [];
+      lastFetchedToken = token;
+      Object.assign(appConfig, res.selected || {});
+      renderAccountFields();
+      status.textContent = `✅ ${accountList.length} conta(s) Mercado Livre encontrada(s) no Anymarket.` + (tokenChanged ? ' Clique em Salvar para usar.' : '');
+      if (!silent) Utils.showToast('Dados da conta carregados do Anymarket', 'success');
     } catch (e) {
-      Utils.showToast(e.message, 'error');
+      accountList = [];
+      renderAccountFields();
+      status.textContent = '❌ ' + e.message;
+      if (!silent) Utils.showToast(e.message, 'error');
     } finally {
       testTokenBtn.disabled = false;
-      testTokenBtn.textContent = 'Testar Token Anymarket';
     }
-  };
+  }
+
+  testTokenBtn.onclick = () => fetchAccountInfo();
+  document.getElementById('cfgToken').addEventListener('change', () => fetchAccountInfo({ silent: true }));
+  document.getElementById('cfgAccountSelect').addEventListener('change', applySelectedAccount);
+  btnConfig.addEventListener('click', () => {
+    const token = document.getElementById('cfgToken').value.trim();
+    if (token && token !== lastFetchedToken) fetchAccountInfo({ silent: true });
+  });
 
   // 2. Abas de Navegação
   tabBtns.forEach(btn => {
