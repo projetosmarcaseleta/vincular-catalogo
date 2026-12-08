@@ -1,0 +1,18 @@
+{
+  "idAccount": 35620,
+  "oi": "259061380.",
+  "accountName": "Drogaria Nova Esperanca",
+  "official_store_id": "80770",
+  "listing_type_id": "gold_special",
+  "siteId": "MLB",
+  "modoSimulacao": true,
+  "gumgaToken": "",
+  "dbConfig": {
+    "host": "",
+    "port": 5432,
+    "database": "anymarket",
+    "user": "",
+    "password": ""
+  },
+  "shipping_mode": "me2"
+}

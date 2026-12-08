@@ -1,0 +1,202 @@
+{
+  "name": "Vincular Catálogo - Buscar SKUs",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vincular-catalogo/fetch-skus",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "n-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "vincular-catalogo-fetch-skus",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Vincular Catalogo - Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {};\nconst skus = Array.isArray(b.skus) ? [...new Set(b.skus.map(s => String(s).trim()).filter(Boolean))] : [];\nconst oi = String(b.oi || '').trim();\nif (!oi && skus.length === 0) {\n  throw new Error('Informe ao menos o OI da conta ou um código de SKU.');\n}\nconst numericIds = skus.filter(s => /^\\d{1,15}$/.test(s)).map(Number);\nconst limit = Number(b.limit) > 0 ? Math.floor(Number(b.limit)) : null;\nreturn [{ json: {\n  oi,\n  onlyActive: b.onlyActive !== false,\n  onlyUnpublished: b.onlyUnpublished === true,\n  skusJson: JSON.stringify(skus),\n  idsJson: JSON.stringify(numericIds),\n  limit\n} }];"
+      },
+      "id": "n-prep",
+      "name": "Preparar parâmetros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select distinct on (s.id)\n  s.id as \"ID SKU\",\n  s.id_in_client as \"SKU\",\n  c.id as \"ID CATEGORY\",\n  cb.category_id_in_marketplace as \"ID CATEGORY MARKETPLACE\",\n  cb.id as \"CB ID\",\n  p.id as \"ID PRODUCT\",\n  s.ean as \"EAN\",\n  coalesce(s.title, p.title) as \"TITLE\",\n  s.price as \"PRICE\",\n  coalesce(s.sell_price, s.price) as \"SELL_PRICE\",\n  coalesce(p.oi, s.oi) as \"OI\"\nfrom anymarket_prd.sku s\njoin anymarket_prd.product p on p.id = s.id_product\njoin anymarket_prd.category c on c.id = p.id_category\nleft join anymarket_prd.category_bind cb\n  on cb.id_category = c.id and cb.market_place = 'MERCADO_LIVRE'\nwhere ($1 = '' or s.oi = $1)\n  and ($2::boolean = false or s.is_active = '1')\n  and ($3::boolean = false or not exists (\n        select 1 from anymarket_prd.sku_marketplace sm\n        where sm.id_sku = s.id and sm.market_place = 'MERCADO_LIVRE'))\n  and ($4::jsonb = '[]'::jsonb\n       or s.id_in_client in (select jsonb_array_elements_text($4::jsonb))\n       or s.id in (select jsonb_array_elements_text($5::jsonb)::bigint))\norder by s.id, cb.id desc\nlimit $6::int",
+        "options": {
+          "queryReplacement": "={{ [$json.oi, $json.onlyActive, $json.onlyUnpublished, $json.skusJson, $json.idsJson, $json.limit] }}"
+        }
+      },
+      "id": "n-pg",
+      "name": "Postgres",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        480,
+        -80
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Anymarket Postgres (read-only)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r && Object.keys(r).length);\nreturn [{ json: { success: true, rowCount: rows.length, rows } }];"
+      },
+      "id": "n-fmt",
+      "name": "Formatar resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "n-ok",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $input.first().json;\nreturn [{ json: { success: false, error: String(e.error?.message || e.message || JSON.stringify(e)).slice(0, 500) } }];"
+      },
+      "id": "n-err",
+      "name": "Formatar erro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 500
+        }
+      },
+      "id": "n-fail",
+      "name": "Responder erro",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Preparar parâmetros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar parâmetros": {
+      "main": [
+        [
+          {
+            "node": "Postgres",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formatar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres": {
+      "main": [
+        [
+          {
+            "node": "Formatar resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formatar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatar resposta": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatar erro": {
+      "main": [
+        [
+          {
+            "node": "Responder erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

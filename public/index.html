@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vincular Catálogo Mercado Livre | Anymarket</title>
+  <meta name="description" content="Interface profissional para busca, simulação e vínculo de anúncios de catálogo no Mercado Livre via Anymarket.">
+  
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="brand-wrapper">
+        <div class="brand-logo-icon">ML</div>
+        <div class="brand-title-group">
+          <h1>
+            Vincular Catálogo Mercado Livre
+            <span class="badge-pill badge-anymarket">Anymarket Hub</span>
+          </h1>
+          <p>Associação inteligente de anúncios de catálogo por EAN, título ou MLB</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Modo Simulação Switch -->
+        <div class="simulation-mode-card" title="Quando ativo, gera e valida os payloads sem publicar no Mercado Livre">
+          <label class="toggle-switch">
+            <input type="checkbox" id="simToggle" checked>
+            <span class="toggle-slider"></span>
+          </label>
+          <span id="simStatusLabel" class="sim-label sim-active">Simulação Ativa (Dry-run)</span>
+        </div>
+
+        <!-- Botão de Configurações -->
+        <button id="btnConfig" class="btn btn-secondary" title="Configurações de Conta e Tokens">
+          ⚙️ Configurações
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI CARDS GRID -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-info">
+          <span>Total na Fila</span>
+          <strong id="kpiTotal">0</strong>
+        </div>
+        <div class="kpi-icon total">📦</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-info">
+          <span>Prontos para Vínculo</span>
+          <strong id="kpiReady">0</strong>
+        </div>
+        <div class="kpi-icon ready">✓</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-info">
+          <span>Revisão Manual</span>
+          <strong id="kpiReview">0</strong>
+        </div>
+        <div class="kpi-icon review">⚠️</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-info">
+          <span>Vinculados com Sucesso</span>
+          <strong id="kpiSuccess">0</strong>
+        </div>
+        <div class="kpi-icon success">🚀</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-info">
+          <span>Erros / Falhas</span>
+          <strong id="kpiError">0</strong>
+        </div>
+        <div class="kpi-icon error">✕</div>
+      </div>
+    </section>
+
+    <!-- ENTRADA DE DADOS: TABS -->
+    <section class="panel-card">
+      <div class="tabs-header">
+        <button class="tab-btn active" data-tab="tabBatch">📋 Importar em Lote (Planilha / SQL / Texto)</button>
+        <button class="tab-btn" data-tab="tabSingle">🔍 Vínculo Individual Instantâneo</button>
+        <button class="tab-btn" data-tab="tabDatabase">🗄️ Consulta PostgreSQL Direta</button>
+      </div>
+
+      <!-- ABA 1: IMPORTAÇÃO EM LOTE -->
+      <div id="tabBatch" class="tab-content active">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+          <p style="font-size:13px; color:var(--text-secondary); max-width:900px;">
+            Cole uma <strong>lista simples de SKUs</strong> (um por linha ou separados por vírgula) para buscar tudo direto no banco por <strong>SKU + OI</strong>, ou cole dados já tabulados (TSV/CSV com ID SKU, EAN, etc).
+          </p>
+          <div style="display:flex; gap:10px;">
+            <button id="btnLoadExample" class="btn btn-secondary btn-sm" type="button">💡 Carregar Exemplo do n8n</button>
+            <label class="btn btn-secondary btn-sm" style="margin:0; cursor:pointer;">
+              📁 Arquivo CSV
+              <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt,.json" style="display:none;">
+            </label>
+          </div>
+        </div>
+
+        <textarea id="batchTextInput" class="form-textarea" placeholder="Cole aqui seus SKUs (ex: 21469, 21468, 31192...) ou a tabela completa do Excel/n8n..."></textarea>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label style="font-size:12px; font-weight:600; color:var(--text-secondary);">OI da Conta:</label>
+            <input type="text" id="batchOiInput" class="form-input" style="padding:6px 10px; font-size:13px; width:170px;" placeholder="259075992.">
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button id="btnFetchBatchFromDb" class="btn btn-meli" type="button" title="Consulta o PostgreSQL pelos SKUs digitados e traz ID Produto, ID SKU, Categoria e EAN automaticamente">
+              ⚡ Puxar Dados do Banco por SKU + OI
+            </button>
+            <button id="btnLoadBatch" class="btn btn-secondary" type="button" title="Carrega dados tabulados colados diretamente">
+              📥 Carregar Tabela Colada
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 2: VÍNCULO INDIVIDUAL SIMPLIFICADO -->
+      <div id="tabSingle" class="tab-content">
+        <p style="font-size:13px; color:var(--text-secondary); margin-bottom:14px;">
+          Informe apenas o <strong>SKU</strong> e o <strong>OI</strong>. O sistema busca automaticamente o <em>ID do Produto, ID do SKU, Categoria e EAN</em> no banco de dados e localiza o catálogo no Mercado Livre!
+        </p>
+
+        <div class="form-grid" style="grid-template-columns: 1fr 1fr 1fr auto; align-items: flex-end;">
+          <div class="form-group">
+            <label for="singleSkuInput">SKU (Código do Cliente / s.id_in_client) *</label>
+            <input type="text" id="singleSkuInput" class="form-input" placeholder="Ex: 21469 ou 238538300">
+          </div>
+
+          <div class="form-group">
+            <label for="singleOiInput">OI da Conta *</label>
+            <input type="text" id="singleOiInput" class="form-input" placeholder="259075992.">
+          </div>
+
+          <div class="form-group">
+            <label for="singleMlbInput">MLB Catálogo (Opcional)</label>
+            <input type="text" id="singleMlbInput" class="form-input" placeholder="Opcional (busca automático por EAN)">
+          </div>
+
+          <div>
+            <button id="btnSingleFetch" class="btn btn-primary" type="button" style="height: 42px;">
+              🔍 Buscar no Banco & ML
+            </button>
+          </div>
+        </div>
+
+        <div id="singlePreviewBox" style="display:none; margin-top:20px; padding:18px; background:rgba(17,24,39,0.7); border:1px solid var(--border-color); border-radius:var(--radius-md);">
+          <!-- Preenchido dinamicamente via JS -->
+        </div>
+      </div>
+
+      <!-- ABA 3: CONSULTA POSTGRESQL (APENAS DADOS VARIÁVEIS) -->
+      <div id="tabDatabase" class="tab-content">
+        <p style="font-size:13px; color:var(--text-secondary); margin-bottom:14px;">
+          Preencha apenas os <strong>dados variáveis</strong>. A consulta SQL completa do Anymarket é gerada e executada automaticamente.
+        </p>
+
+        <div class="form-grid" style="grid-template-columns: 240px 1fr; gap: 20px;">
+          <!-- Coluna 1: Variáveis de Conta e Filtro -->
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="form-group">
+              <label for="dbVarOi">OI da Conta *</label>
+              <input type="text" id="dbVarOi" class="form-input" placeholder="259075992.">
+            </div>
+
+            <div class="form-group">
+              <label for="dbVarLimit">Limite de Registros</label>
+              <input type="number" id="dbVarLimit" class="form-input" placeholder="Ex: 50 (vazio para todos)">
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+                <input type="checkbox" id="dbVarActiveOnly" checked>
+                Apenas produtos ativos (<code>is_active = '1'</code>)
+              </label>
+
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+                <input type="checkbox" id="dbVarUnpublishedOnly">
+                Apenas sem anúncio no ML (<code>sm.id is null</code>)
+              </label>
+            </div>
+          </div>
+
+          <!-- Coluna 2: Lista de SKUs variáveis -->
+          <div class="form-group">
+            <label for="dbVarSkus">Lista de SKUs Variáveis (Opcional - deixe vazio para trazer todos da conta/limite)</label>
+            <textarea id="dbVarSkus" class="form-textarea" style="min-height:130px;" placeholder="Cole aqui os códigos de SKU (um por linha, ou separados por vírgula)&#10;Exemplo:&#10;21469&#10;21468&#10;31192&#10;2948&#10;17575"></textarea>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
+          <button id="btnToggleSqlPreview" class="btn btn-secondary btn-sm" type="button">
+            👁️ Ver / Esconder Consulta SQL Gerada
+          </button>
+
+          <button id="btnExecuteSqlVariables" class="btn btn-primary" type="button">
+            ⚡ Executar no Banco e Carregar Lote
+          </button>
+        </div>
+
+        <div id="sqlPreviewContainer" style="display:none; margin-top:14px;">
+          <pre id="sqlPreviewCode" class="json-preview-box" style="color:#94a3b8; font-size:12px; max-height:200px;"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABELA DA FILA DE TRABALHO -->
+    <section class="panel-card">
+      <div class="table-toolbar">
+        <div class="table-filter-group">
+          <span style="font-size:12px; font-weight:600; color:var(--text-muted); margin-right:4px;">FILTRAR:</span>
+          <button class="filter-chip active" data-filter="all">Todos</button>
+          <button class="filter-chip" data-filter="ready">Prontos</button>
+          <button class="filter-chip" data-filter="review">Revisão Manual</button>
+          <button class="filter-chip" data-filter="success">Vinculados</button>
+          <button class="filter-chip" data-filter="error">Erros</button>
+        </div>
+
+        <div class="table-actions-group">
+          <input type="text" id="tableSearchInput" class="form-input" placeholder="Pesquisar por SKU, EAN ou MLB..." style="padding:6px 12px; font-size:13px; width:260px;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <label for="workerConcurrencySelect" style="font-size:12px; font-weight:600; color:var(--text-muted); margin:0;">Workers:</label>
+            <select id="workerConcurrencySelect" class="form-select" style="padding:5px 8px; font-size:12px; width:135px; font-weight:600; background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-color); border-radius:6px;" title="Quantidade de workers simultâneos em paralelo">
+              <option value="5">5 Workers</option>
+              <option value="8" selected>⚡ 8 Recomendado</option>
+              <option value="10">10 Workers</option>
+              <option value="20">20 Turbo VPS</option>
+              <option value="30">🚀 30 Ultra</option>
+              <option value="50">🔥 50 Máximo</option>
+            </select>
+          </div>
+          
+          <button id="btnAnalyzeAll" class="btn btn-secondary btn-sm" title="Reanalisar e buscar catálogos de todos os itens">
+            🔄 Atualizar Catálogos
+          </button>
+
+          <button id="btnProcessReady" class="btn btn-meli btn-sm">
+            ⚡ Processar Todos os Prontos
+          </button>
+
+          <button id="btnExportCsv" class="btn btn-secondary btn-sm" title="Baixar relatório completo em CSV">
+            📊 Exportar CSV
+          </button>
+
+          <button id="btnClearQueue" class="btn btn-secondary btn-sm" title="Limpar todos os itens da fila" style="color:var(--color-danger);">
+            🗑️ Limpar
+          </button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 40px;">
+                <input type="checkbox" id="selectAllCheckbox">
+              </th>
+              <th>SKU / Código</th>
+              <th>Produto (Anymarket)</th>
+              <th>Preço (De / Por)</th>
+              <th>Categoria ML</th>
+              <th>Catálogo Mercado Livre</th>
+              <th>Status</th>
+              <th style="text-align:right;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="queueTableBody">
+            <!-- Linhas geradas via JavaScript -->
+          </tbody>
+        </table>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state">
+          <div class="empty-state-icon">📋</div>
+          <h3 style="font-size:16px; margin-bottom:6px; color:var(--text-primary);">Nenhum item na fila</h3>
+          <p style="font-size:13px;">Cole uma lista de SKUs, importe um arquivo CSV ou execute uma consulta SQL acima para começar.</p>
+        </div>
+      
+      <!-- Barra de Paginação para Lotes Grandes (3.000+ itens) -->
+      <div id="tablePaginationContainer" style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-top:1px solid var(--border-color); font-size:13px; color:var(--text-muted); background:var(--bg-card); flex-wrap:wrap; gap:10px;">
+        <div>
+          Mostrando <span id="pageItemStart" style="font-weight:600; color:var(--text-primary);">0</span> - <span id="pageItemEnd" style="font-weight:600; color:var(--text-primary);">0</span> de <span id="pageItemTotal" style="font-weight:600; color:var(--text-primary);">0</span> itens
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <label style="font-size:12px; margin:0;">Por página:</label>
+          <select id="pageSizeSelect" style="padding:4px 8px; font-size:12px; background:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-color); border-radius:4px;">
+            <option value="50">50</option>
+            <option value="100" selected>100</option>
+            <option value="250">250</option>
+            <option value="500">500</option>
+            <option value="all">Exibir Todos</option>
+          </select>
+          <button id="btnPrevPage" class="btn btn-secondary btn-sm" style="padding:4px 10px; font-size:12px;">◀ Anterior</button>
+          <span id="pageCurrentIndicator" style="font-weight:600; color:var(--text-primary);">Página 1 de 1</span>
+          <button id="btnNextPage" class="btn btn-secondary btn-sm" style="padding:4px 10px; font-size:12px;">Próxima ▶</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- MODAL: CONFIGURAÇÕES DA CONTA -->
+  <div id="configModal" class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3>⚙️ Configurações da Conta Anymarket & Mercado Livre</h3>
+        <button id="closeConfigModal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <h4 style="font-size:14px; margin-bottom:12px; color:var(--accent-meli);">Credenciais Anymarket</h4>
+        <div class="form-grid">
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="cfgToken">GumgaToken (Token de Autenticação Anymarket)</label>
+            <input type="text" id="cfgToken" class="form-input">
+          </div>
+          <div class="form-group">
+            <label for="cfgOi">OI da Conta</label>
+            <input type="text" id="cfgOi" class="form-input" placeholder="Ex: 259075992.">
+          </div>
+          <div class="form-group">
+            <label for="cfgIdAccount">ID da Conta no Anymarket</label>
+            <input type="number" id="cfgIdAccount" class="form-input" placeholder="66018">
+          </div>
+          <div class="form-group">
+            <label for="cfgAccountName">Nome da Conta</label>
+            <input type="text" id="cfgAccountName" class="form-input" placeholder="Magalu">
+          </div>
+          <div class="form-group">
+            <label for="cfgOfficialStore">ID da Loja Oficial ML</label>
+            <input type="text" id="cfgOfficialStore" class="form-input" placeholder="439262">
+          </div>
+          <div class="form-group">
+            <label for="cfgListingType">Tipo de Anúncio Padrão</label>
+            <select id="cfgListingType" class="form-select">
+              <option value="gold_special">Clássico (gold_special)</option>
+              <option value="gold_pro">Premium (gold_pro)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cfgShippingMode">Forma de Envio (shipping_mode)</label>
+            <select id="cfgShippingMode" class="form-select">
+              <option value="me2" selected>Mercado Envios 2 (me2)</option>
+              <option value="me1">Mercado Envios 1 (me1)</option>
+              <option value="not_specified">Não especificado (not_specified)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cfgSiteId">Site ID</label>
+            <input type="text" id="cfgSiteId" class="form-input" value="MLB">
+          </div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <button id="testTokenBtn" class="btn btn-secondary btn-sm" type="button">Testar Token Anymarket</button>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border-color); margin:24px 0;">
+
+        <h4 style="font-size:14px; margin-bottom:12px; color:var(--accent-blue);">Conexão PostgreSQL (Opcional)</h4>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="dbHost">Host</label>
+            <input type="text" id="dbHost" class="form-input" placeholder="localhost">
+          </div>
+          <div class="form-group">
+            <label for="dbPort">Porta</label>
+            <input type="number" id="dbPort" class="form-input" placeholder="5432">
+          </div>
+          <div class="form-group">
+            <label for="dbName">Database</label>
+            <input type="text" id="dbName" class="form-input" placeholder="anymarket_prd">
+          </div>
+          <div class="form-group">
+            <label for="dbUser">Usuário</label>
+            <input type="text" id="dbUser" class="form-input" placeholder="postgres">
+          </div>
+          <div class="form-group">
+            <label for="dbPass">Senha</label>
+            <input type="password" id="dbPass" class="form-input" placeholder="••••••••">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="saveConfigBtn" class="btn btn-primary" type="button">Salvar Configurações</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SELEÇÃO MANUAL DE CATÁLOGO MERCADO LIVRE -->
+  <div id="catalogModal" class="modal-overlay">
+    <div class="modal-container" style="max-width:850px;">
+      <div class="modal-header">
+        <h3>🔍 Selecionar Catálogo Mercado Livre</h3>
+        <button id="closeCatalogModal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:10px; margin-bottom:16px;">
+          <input type="text" id="catalogSearchInput" class="form-input" placeholder="Buscar por EAN ou título do produto no Mercado Livre..." style="flex:1;">
+          <button id="btnDoCatalogSearch" class="btn btn-primary" type="button">Buscar</button>
+        </div>
+
+        <div id="catalogResultsContainer" class="catalog-results-grid">
+          <!-- Cards de catálogos renderizados aqui -->
+        </div>
+
+        <div style="margin-top:24px; padding-top:16px; border-top:1px solid var(--border-color);">
+          <label style="font-size:13px; font-weight:600; display:block; margin-bottom:6px;">Ou informe o ID MLB manualmente:</label>
+          <div style="display:flex; gap:10px;">
+            <input type="text" id="customMlbInput" class="form-input" placeholder="Ex: MLB39228325" style="width:260px;">
+            <button id="btnApplyCustomMlb" class="btn btn-secondary" type="button">Aplicar MLB</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INSPEÇÃO DE PAYLOAD JSON -->
+  <div id="payloadModal" class="modal-overlay">
+    <div class="modal-container" style="max-width:800px;">
+      <div class="modal-header">
+        <h3>👁️ Payload do Vínculo Anymarket (JSON)</h3>
+        <button id="closePayloadModal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12px; color:var(--text-secondary); margin-bottom:12px;">
+          Este é o payload JSON que é enviado para o endpoint 
+          <code>POST /rest/api/products/{productId}/skus/{skuId}/marketplaces</code> no Anymarket.
+        </p>
+        <pre id="payloadJsonContent" class="json-preview-box"></pre>
+      </div>
+      <div class="modal-footer">
+        <button id="copyPayloadBtn" class="btn btn-secondary" type="button">📋 Copiar JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- SCRIPTS -->
+  <script src="js/utils.js?v=20261013"></script>
+  <script src="js/api.js?v=20261013"></script>
+  <script src="js/batch.js?v=20261013c"></script>
+  <script src="js/app.js?v=20261013"></script>
+</body>
+</html>
